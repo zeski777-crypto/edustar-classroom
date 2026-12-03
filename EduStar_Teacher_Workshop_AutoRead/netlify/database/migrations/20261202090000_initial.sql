@@ -1,0 +1,12 @@
+CREATE TABLE es_users(id uuid PRIMARY KEY, role text NOT NULL CHECK(role IN ('teacher','student')), login text UNIQUE NOT NULL, pass text NOT NULL, label text NOT NULL, class_id uuid, created_at timestamptz DEFAULT now());
+CREATE TABLE es_classes(id uuid PRIMARY KEY, owner uuid NOT NULL REFERENCES es_users(id) ON DELETE CASCADE, name text NOT NULL, code text UNIQUE NOT NULL, notice text NOT NULL DEFAULT '여러분, 시험 준비 잘하고 있나요? 하루에 조금씩 꾸준히 복습해 봅시다. 선생님이 응원합니다. 끝까지 파이팅!');
+ALTER TABLE es_users ADD FOREIGN KEY(class_id) REFERENCES es_classes(id) ON DELETE CASCADE;
+CREATE TABLE es_sessions(token text PRIMARY KEY, user_id uuid NOT NULL REFERENCES es_users(id) ON DELETE CASCADE, expires timestamptz NOT NULL);
+CREATE TABLE es_rate(key text PRIMARY KEY, bucket bigint NOT NULL, hits int NOT NULL);
+CREATE TABLE es_assignments(id uuid PRIMARY KEY, class_id uuid NOT NULL REFERENCES es_classes(id) ON DELETE CASCADE, title text NOT NULL, target int NOT NULL CHECK(target BETWEEN 1 AND 500), due timestamptz, deck text NOT NULL DEFAULT 'all', active boolean NOT NULL DEFAULT true, created_at timestamptz DEFAULT now());
+CREATE UNIQUE INDEX es_one_active ON es_assignments(class_id) WHERE active;
+CREATE TABLE es_submissions(assignment_id uuid NOT NULL REFERENCES es_assignments(id) ON DELETE CASCADE, student_id uuid NOT NULL REFERENCES es_users(id) ON DELETE CASCADE, swipes int NOT NULL, viewed int NOT NULL, views jsonb NOT NULL DEFAULT '{}', completed int NOT NULL DEFAULT 0, submitted_at timestamptz DEFAULT now(), feedback text NOT NULL DEFAULT '', praised boolean NOT NULL DEFAULT false, PRIMARY KEY(assignment_id,student_id));
+CREATE TABLE es_questions(id uuid PRIMARY KEY, class_id uuid NOT NULL REFERENCES es_classes(id) ON DELETE CASCADE, student_id uuid NOT NULL REFERENCES es_users(id) ON DELETE CASCADE, question text NOT NULL, answer text, created_at timestamptz DEFAULT now(), answered_at timestamptz);
+CREATE TABLE es_cards(id uuid PRIMARY KEY, class_id uuid NOT NULL REFERENCES es_classes(id) ON DELETE CASCADE, title text NOT NULL, period text NOT NULL, description text NOT NULL, created_at timestamptz DEFAULT now());
+CREATE INDEX es_question_class ON es_questions(class_id,created_at DESC);
+CREATE INDEX es_sessions_expiry ON es_sessions(expires);
